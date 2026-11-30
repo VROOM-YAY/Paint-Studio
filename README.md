@@ -141,4 +141,4 @@ The build workflow installs the Linux package and runs the first-start setup hea
 
 ## Licence
 
-Paint Studio is not yet licensed. Choose a licence before distributing it.
+MIT — see [LICENSE](LICENSE).
