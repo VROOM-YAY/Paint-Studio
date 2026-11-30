@@ -16,19 +16,38 @@ export UV_CACHE_DIR="$HOME/Library/Caches/PaintStudio/uv"
 export PYTHONPATH="$RES/app/src"
 export PAINT_STUDIO_DATA="$DATA"
 
+# CI (PAINT_STUDIO_SETUP_ONLY=1) has no one to click a dialog, and a blocking `osascript
+# display alert` would wait forever. Show dialogs only in a real desktop session.
+QUIET=0
+[ "${PAINT_STUDIO_SETUP_ONLY:-}" = 1 ] && QUIET=1
+
 if [ "$(cat "$VENV/.paint-studio-version" 2>/dev/null)" != "$VERSION" ]; then
-    osascript -e 'display dialog "Setting up Paint Studio. This happens once and needs the internet. It opens by itself when it is ready." with title "Paint Studio" buttons {"OK"} default button "OK" giving up after 3600' >/dev/null 2>&1 &
-    NOTE=$!
+    NOTE=
+    if [ "$QUIET" = 0 ]; then
+        osascript -e 'display dialog "Setting up Paint Studio. This happens once and needs the internet. It opens by itself when it is ready." with title "Paint Studio" buttons {"OK"} default button "OK" giving up after 3600' >/dev/null 2>&1 &
+        NOTE=$!
+    fi
     if "$RES/uv" sync --frozen --no-install-project --project "$RES/app" >"$LOG" 2>&1; then
         echo "$VERSION" > "$VENV/.paint-studio-version"
     fi
-    kill "$NOTE" 2>/dev/null
+    [ -n "$NOTE" ] && kill "$NOTE" 2>/dev/null
     if [ "$(cat "$VENV/.paint-studio-version" 2>/dev/null)" != "$VERSION" ]; then
-        osascript -e "display alert \"Paint Studio could not finish setting up.\" message \"Check the internet connection and open Paint Studio again. Details: $LOG\" as critical" >/dev/null 2>&1
+        echo "Paint Studio setup failed. Log: $LOG" >&2
+        tail -n 40 "$LOG" >&2 2>/dev/null
+        if [ "$QUIET" = 0 ]; then
+            osascript -e "display alert \"Paint Studio could not finish setting up.\" message \"Check the internet connection and open Paint Studio again. Details: $LOG\" as critical" >/dev/null 2>&1
+        fi
         exit 1
     fi
 fi
 if [ "${PAINT_STUDIO_SETUP_ONLY:-}" = 1 ]; then  # CI: prove the setup worked, without a window
-    exec "$VENV/bin/python" -c "import paint_studio, webview, numpy, scipy, PIL, onnxruntime; print('Paint Studio is ready')"
+    # onnxruntime is optional at runtime (the cutout falls back to a classic detector).
+    exec "$VENV/bin/python" -c "import paint_studio, webview, numpy, scipy, PIL
+try:
+    import onnxruntime
+except ImportError:
+    print('Paint Studio is ready (AI cutout unavailable on this Mac)')
+else:
+    print('Paint Studio is ready')"
 fi
 exec "$VENV/bin/python" -m paint_studio "$@"

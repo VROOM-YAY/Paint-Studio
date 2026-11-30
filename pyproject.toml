@@ -6,7 +6,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.4.6",
-    "onnxruntime>=1.20.0",
+    # onnxruntime 1.24+ dropped the Intel-macOS wheel and needs macOS 14 for arm64, which broke
+    # `uv sync` on older Macs. 1.23.x still ships wheels for every platform the app targets.
+    "onnxruntime>=1.20.0,<1.24",
     "pillow>=13.0.0",
     "pywebview>=6.2.1",
     "scipy>=1.15.0",
