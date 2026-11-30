@@ -1,0 +1,59 @@
+{
+  "fonts": [
+    {
+      "family": "Fredoka",
+      "file": "Fredoka.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Bebas Neue",
+      "file": "Bebas_Neue.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Nunito",
+      "file": "Nunito.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Passion One",
+      "file": "Passion_One.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Bangers",
+      "file": "Bangers.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Luckiest Guy",
+      "file": "Luckiest_Guy.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Titan One",
+      "file": "Titan_One.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Chewy",
+      "file": "Chewy.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Anton",
+      "file": "Anton.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Bungee",
+      "file": "Bungee.woff2",
+      "source": "free"
+    },
+    {
+      "family": "Orbitron",
+      "file": "Orbitron.woff2",
+      "source": "free"
+    }
+  ]
+}

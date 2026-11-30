@@ -1,0 +1,1 @@
+WScript.Echo "vbscript ok"

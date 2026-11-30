@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paint Studio</title>
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="vendor/tailwind.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/regular.min.css">
+  <link rel="stylesheet" href="base.css">
+  <script src="i18n/keys.js"></script>
+  <script src="i18n.js"></script>
+  <link rel="stylesheet" href="paint.css">
+</head>
+<body>
+  <!-- turns a gray layer mask into see-through amounts (used by the canvas, on the graphics card) -->
+  <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><filter id="psLumAlpha" color-interpolation-filters="sRGB"><feColorMatrix type="luminanceToAlpha"/></filter></svg>
+  <section id="panel-paint" class="tab-panel">
+
+    <!-- ===== START SCREEN ===== -->
+    <div id="psStart" class="ps-start">
+      <button type="button" class="ps-btn ps-fs-only ps-close-app ps-start-close" id="psStartCloseBtn" title="Close Paint Studio (Alt+F4)"><i class="fa-solid fa-xmark"></i> Close</button>
+      <div class="ps-start-inner">
+        <h2>What do you want to make?</h2>
+        <p class="ps-lead">Pick a canvas. You can change everything later. Your drawing is backed up automatically while you work.</p>
+
+        <div class="ps-presets">
+          <button type="button" class="ps-preset" data-ps-preset="thumbnail">
+            <div class="ps-preset-art"><div class="ps-preset-shape" style="width:128px;height:72px;"><i class="fa-solid fa-image"></i></div></div>
+            <div><div class="ps-preset-title">Thumbnail</div><div class="ps-preset-sub">1920 × 1080 • white background</div></div>
+          </button>
+          <button type="button" class="ps-preset" data-ps-preset="icon">
+            <div class="ps-preset-art"><div class="ps-preset-shape" style="width:76px;height:76px;border-radius:16px;"><i class="fa-solid fa-gamepad"></i></div></div>
+            <div><div class="ps-preset-title">Game Icon</div><div class="ps-preset-sub">512 × 512 • shows rounded-corner crop</div></div>
+          </button>
+          <button type="button" class="ps-preset" data-ps-preset="decal">
+            <div class="ps-preset-art ps-checker"><div class="ps-preset-shape" style="width:76px;height:76px;"><i class="fa-solid fa-shapes"></i></div></div>
+            <div><div class="ps-preset-title">Decal / Texture</div><div class="ps-preset-sub">1024 × 1024 • transparent • tile preview</div></div>
+          </button>
+          <button type="button" class="ps-preset" data-ps-preset="custom">
+            <div class="ps-preset-art"><div class="ps-preset-shape" style="width:96px;height:64px;border-style:dashed;"><i class="fa-solid fa-ruler-combined"></i></div></div>
+            <div><div class="ps-preset-title">Custom size</div><div class="ps-preset-sub">Pick your own width &amp; height</div></div>
+          </button>
+        </div>
+
+        <div id="psCustomBox" class="ps-custom" hidden>
+          <label class="ps-field">Width (px)<input type="number" id="psCustomW" min="16" max="4096" value="1280"></label>
+          <label class="ps-field">Height (px)<input type="number" id="psCustomH" min="16" max="4096" value="720"></label>
+          <label class="ps-field">Background
+            <select id="psCustomBg"><option value="#ffffff">White</option><option value="transparent">Transparent</option><option value="#000000">Black</option></select>
+          </label>
+          <button type="button" class="ps-btn ps-primary" id="psCustomCreate"><i class="fa-solid fa-plus"></i> Create</button>
+        </div>
+
+        <div class="ps-start-row">
+          <button type="button" class="ps-btn" id="psOpenImageBtn"><i class="fa-solid fa-folder-open"></i> Open an image</button>
+          <button type="button" class="ps-btn" id="psOpenProjectBtn" data-tip="Open a project|Pick a saved Paint Studio project (.ctspaint) (Ctrl+O)"><i class="fa-solid fa-file-import"></i> Open a project…</button>
+          <button type="button" class="ps-btn" id="psStartSettingsBtn" style="margin-left:auto;"><i class="fa-solid fa-gear"></i> Settings</button>
+        </div>
+
+        <div id="psRecoverBox" class="ps-recover" hidden>
+          <img id="psRecoverImg" alt="">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:800;">Continue your last drawing</div>
+            <div id="psRecoverInfo" class="ps-preset-sub"></div>
+          </div>
+          <button type="button" class="ps-btn ps-primary" id="psRecoverBtn"><i class="fa-solid fa-rotate-left"></i> Continue</button>
+        </div>
+
+        <!-- Recent projects, like PowerPoint's start screen -->
+        <div id="psFiles" class="ps-files" hidden>
+          <div class="ps-files-top">
+            <div class="ps-files-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="psFileSearch" placeholder="Search for a file" autocomplete="off" spellcheck="false"></div>
+            <button type="button" class="ps-btn" id="psBrowseBtn" data-tip="Browse|Find a project on your PC (Ctrl+O)"><i class="fa-solid fa-folder-open"></i> Browse…</button>
+          </div>
+          <div class="ps-files-tabs" role="tablist">
+            <button type="button" class="ps-on" data-ps-ftab="recent" role="tab">Recent</button>
+            <button type="button" data-ps-ftab="fav" role="tab">Favorites</button>
+          </div>
+          <div class="ps-files-cols"><span></span><span>Name</span><span>Date modified</span><span></span></div>
+          <div id="psFileList" class="ps-file-list"></div>
+        </div>
+
+        <div class="ps-tips">
+          <b>New here? A 30-second tour:</b><br>
+          • Pick a tool on the left. Its settings appear in the bar under the canvas.<br>
+          • Scroll to zoom, hold <span class="ps-kbd">Space</span> or the middle mouse button to move around.<br>
+          • Hover over any button to see what it does and its keyboard shortcut.<br>
+          • Press <span class="ps-kbd">Alt+Enter</span> to switch fullscreen on or off (also in Settings).<br>
+          • Draw each part on its own layer (right side) so you can fix things without redrawing.
+        </div>
+      </div>
+      <input type="file" id="psFileImage" accept="image/*" hidden>
+      <input type="file" id="psFileProject" accept=".ctspaint,application/json" hidden>
+      <input type="file" id="psFileLayer" accept="image/*" hidden>
+    </div>
+
+    <!-- ===== EDITOR ===== -->
+    <div id="psEditor" class="ps-editor" hidden>
+      <header class="ps-topbar">
+        <button type="button" class="ps-btn ps-icon-btn" id="psHomeBtn" data-tip="Home|Go back to the start screen to make a new canvas"><i class="fa-solid fa-house"></i></button>
+        <input type="text" id="psTitle" class="ps-title" value="Untitled" spellcheck="false" data-tip="Name|Click to rename your drawing">
+        <button type="button" class="ps-btn" id="psSizeBtn" data-tip="Canvas size|Click to resize the whole canvas — e.g. 1920 × 1080 to 1280 × 720, or make it wider / taller"><i class="fa-solid fa-ruler-combined"></i> 1920 × 1080</button>
+        <span class="ps-sep"></span>
+        <button type="button" class="ps-btn" id="psUndoBtn" data-tip="Undo|Take back the last change (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i> Undo</button>
+        <button type="button" class="ps-btn" id="psRedoBtn" data-tip="Redo|Bring back what you undid (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i> Redo</button>
+        <span class="ps-sep"></span>
+        <button type="button" class="ps-btn ps-icon-btn" id="psZoomOut" data-tip="Zoom out|Or scroll down on the canvas ( - key)"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+        <span class="ps-zoom-label" id="psZoomLabel">100%</span>
+        <button type="button" class="ps-btn ps-icon-btn" id="psZoomIn" data-tip="Zoom in|Or scroll up on the canvas ( = key)"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+        <button type="button" class="ps-btn" id="psFitBtn" data-tip="Fit|Show the whole canvas (0 key). Press 1 for 100%."><i class="fa-solid fa-expand"></i> Fit</button>
+        <button type="button" class="ps-btn ps-on" id="psRotBtn" hidden data-tip="View is turned|Click to straighten the view again (5 key). Turn it with Shift+Space+drag, Alt+scroll, or the 4 / 6 keys. Only the view turns — not your drawing."><i class="fa-solid fa-compass"></i> <span>0°</span></button>
+        <span class="ps-sep"></span>
+        <button type="button" class="ps-btn" id="psIconOverlayBtn" data-tip="Icon corners|Shows how the rounded corners of a game icon will cut off your art"><i class="fa-regular fa-square"></i> Corners</button>
+        <button type="button" class="ps-btn" id="psTileBtn" data-tip="Tile preview|Repeats your texture 3×3 so you can spot seams"><i class="fa-solid fa-table-cells"></i> Tile</button>
+        <button type="button" class="ps-btn" id="psSlidesBtn" data-tip="Slides &amp; animation|Make several slides — like PowerPoint — and play them as an animation with onion skin and transitions (Ctrl+M adds a slide)"><i class="fa-solid fa-photo-film"></i> Slides</button>
+        <button type="button" class="ps-btn" id="psRefBtn" data-tip="Navigator &amp; Reference|A small window with an overview of the whole picture, or a reference picture to look at and pick colors from (like Procreate's Reference and Krita's Overview)"><i class="fa-regular fa-map"></i> Reference</button>
+        <button type="button" class="ps-btn" id="psGuidesBtn" aria-pressed="true" data-tip="Smart guides (Ctrl+;)|Pink lines pop up and things snap into place when they line up with the canvas edges, its middle, or other layers — like in PowerPoint. Hold Ctrl while dragging to skip snapping. Click to turn on or off."><i class="fa-solid fa-crosshairs"></i> Smart guides</button>
+        <span class="ps-grow"></span>
+        <button type="button" class="ps-btn" id="psSaveBtn" data-tip="Save project|Asks where to save your editable project (.ctspaint, keeps layers &amp; slides) — or pick PNG / JPG (Ctrl+S)"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+        <button type="button" class="ps-btn ps-primary" id="psExportBtn" data-tip="Export picture|Save a PNG or JPG you can upload. You choose the format every time (Ctrl+E)"><i class="fa-solid fa-file-export"></i> Export</button>
+        <button type="button" class="ps-btn ps-icon-btn" id="psSettingsBtn" data-tip="Settings|Fullscreen and other app options. Alt+Enter switches fullscreen on / off."><i class="fa-solid fa-gear"></i></button>
+        <button type="button" class="ps-btn ps-icon-btn" id="psSideToggle" data-tip="Side panel|Show or hide colors &amp; layers"><i class="fa-solid fa-table-columns"></i></button>
+        <button type="button" class="ps-btn ps-icon-btn ps-fs-only ps-close-app" id="psCloseAppBtn" data-tip="Close Paint Studio|Fullscreen has no title bar, so close the app here (or press Alt+F4). Your drawing is backed up first."><i class="fa-solid fa-xmark"></i></button>
+      </header>
+
+      <div class="ps-body">
+        <nav class="ps-toolbar" id="psToolbar">
+          <button type="button" class="ps-tool" data-ps-tool="brush" data-tip="Draw (B)|Paint with the brush. Pick a brush type in the bar below."><i class="fa-solid fa-paintbrush"></i>Draw</button>
+          <button type="button" class="ps-tool" data-ps-tool="eraser" data-tip="Erase (E)|Rub out parts of the current layer"><i class="fa-solid fa-eraser"></i>Erase</button>
+          <button type="button" class="ps-tool" data-ps-tool="fill" data-tip="Fill / Erase color (G, Shift+E)|Click an area to pour color into it — or switch to Erase color in the bar below to make a color disappear with one click"><i class="fa-solid fa-fill-drip"></i>Fill</button>
+          <button type="button" class="ps-tool" data-ps-tool="gradient" data-tip="Gradient (Shift+G)|Drag to blend your color into the second color or into see-through. Great for skies and backgrounds."><i class="fa-solid fa-swatchbook"></i>Gradient</button>
+          <button type="button" class="ps-tool" data-ps-tool="picker" data-tip="Pick color (I)|Click the canvas to grab a color. Tip: hold Alt while drawing."><i class="fa-solid fa-eye-dropper"></i>Pick</button>
+          <button type="button" class="ps-tool" data-ps-tool="select" data-tip="Select (S)|Draw around something to select it, or use the Magic wand (W) to click a color. Then move, resize, copy or delete it."><i class="fa-solid fa-draw-polygon"></i>Select</button>
+          <button type="button" class="ps-tool" data-ps-tool="move" data-tip="Move (V)|Move, resize or rotate the selection (or the whole layer)"><i class="fa-solid fa-up-down-left-right"></i>Move</button>
+          <button type="button" class="ps-tool" data-ps-tool="crop" data-tip="Crop (Shift+C)|Drag a box over the part you want to keep, then press Enter"><i class="fa-solid fa-crop-simple"></i>Crop</button>
+          <button type="button" class="ps-tool" data-ps-tool="text" data-tip="Text (T)|Click the canvas to add text with outline &amp; shadow styles"><i class="fa-solid fa-font"></i>Text</button>
+          <button type="button" class="ps-tool" data-ps-tool="shape" data-tip="Shapes (U)|Over 120 shapes like in PowerPoint: arrows, stars, hearts, speech bubbles, flowchart and more"><i class="fa-solid fa-shapes"></i>Shapes</button>
+          <button type="button" class="ps-tool" data-ps-tool="line" data-tip="Line (L)|Drag for a perfectly straight line. Hold Shift to snap angles."><i class="fa-solid fa-slash"></i>Line</button>
+          <button type="button" class="ps-tool" id="psMoreBtn" data-tip="More tools|Curve, Clone stamp, Lighten / Darken, Hand, rotate & flip canvas and more"><i class="fa-solid fa-ellipsis"></i>More</button>
+        </nav>
+
+        <div class="ps-center">
+          <div class="ps-stage" id="psStage">
+            <canvas class="ps-view" id="psView"></canvas>
+            <div class="ps-hint" id="psHint" hidden></div>
+
+            <!-- Size readout + deselect (any tool) -->
+            <div class="ps-selbar" id="psSelBar" hidden>
+              <span class="ps-selbar-kind" id="psSelKind">Selection</span>
+              <span class="ps-selbar-dim" data-tip="Width|How many pixels wide it is"><span>Width</span> <b id="psSelW" data-no-i18n>0 px</b></span>
+              <span class="ps-selbar-dim" data-tip="Height|How many pixels tall it is"><span>Height</span> <b id="psSelH" data-no-i18n>0 px</b></span>
+              <span class="ps-selbar-dim" data-tip="Position|Pixels from the left and top edge of the canvas"><span>Position</span> <b id="psSelPos" data-no-i18n>0, 0</b></span>
+              <span class="ps-selbar-dim" id="psSelRotWrap" hidden><span>Angle</span> <b id="psSelRot" data-no-i18n>0°</b></span>
+              <span class="ps-selbar-acts" id="psSelActs" hidden>
+                <button type="button" class="ps-btn" id="psSelDeselect" data-tip="Deselect (Ctrl+D or Esc)|Cancel the selection. Works with any tool."><i class="fa-solid fa-xmark"></i> Deselect</button>
+                <button type="button" class="ps-btn ps-icon-btn" id="psSelInvert" data-tip="Invert selection (Ctrl+Shift+I)|Select everything except what is selected now"><i class="fa-solid fa-circle-half-stroke"></i></button>
+                <button type="button" class="ps-btn ps-icon-btn" id="psSelCrop" data-tip="Crop to selection|Cut the canvas down to the selected area"><i class="fa-solid fa-crop-simple"></i></button>
+              </span>
+            </div>
+
+            <!-- Text editor panel -->
+            <div class="ps-float" id="psTextPanel" hidden>
+              <div class="ps-row" style="justify-content:space-between;"><b>Text</b><span class="ps-note">Drag the text with the Move tool</span></div>
+              <textarea id="psTextInput" spellcheck="false" placeholder="Type your text"></textarea>
+              <div class="ps-chips" id="psTextStyles">
+                <button type="button" class="ps-chip" data-ps-tstyle="plain">Plain</button>
+                <button type="button" class="ps-chip" data-ps-tstyle="outline">Outline</button>
+                <button type="button" class="ps-chip" data-ps-tstyle="thumbnail">Thumbnail</button>
+                <button type="button" class="ps-chip" data-ps-tstyle="shadow">Shadow</button>
+                <button type="button" class="ps-chip" data-ps-tstyle="glow">Glow</button>
+              </div>
+              <div class="ps-row"><label>Font</label>
+                <select id="psTextFont" data-ps-fonts style="flex:1;min-width:0;">
+                  <option>Arial Black</option><option>Impact</option><option>Arial</option><option>Segoe UI</option><option>Verdana</option>
+                  <option>Trebuchet MS</option><option>Comic Sans MS</option><option>Georgia</option><option>Times New Roman</option><option>Courier New</option>
+                </select>
+                <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psFontAdd" data-tip="Add a font|Use your own .ttf / .otf font file. It stays in Create Tools Studio."><i class="fa-solid fa-plus"></i></button>
+                <input type="file" id="psFontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
+              </div>
+              <div class="ps-note">Fonts marked ⬇ are free thumbnail fonts — they download once, then work offline.</div>
+              <div class="ps-row"><label>Size</label><input type="range" id="psTextSize" min="8" max="400" value="96" class="accent-[#8b5cf6]"><span class="ps-ctx-val" id="psTextSizeVal">96</span></div>
+              <div class="ps-row"><label>Colors</label>
+                <button type="button" class="ps-mini-swatch" id="psTextColor" data-tip="Text color"></button>
+                <button type="button" class="ps-mini-swatch" id="psTextOutlineColor" data-tip="Outline / glow color"></button>
+                <span class="ps-grow"></span>
+                <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psTextBold" data-tip="Bold"><i class="fa-solid fa-bold"></i></button>
+                <button type="button" class="ps-btn ps-sm ps-icon-btn" data-ps-talign="left" data-tip="Align left"><i class="fa-solid fa-align-left"></i></button>
+                <button type="button" class="ps-btn ps-sm ps-icon-btn" data-ps-talign="center" data-tip="Align center"><i class="fa-solid fa-align-center"></i></button>
+                <button type="button" class="ps-btn ps-sm ps-icon-btn" data-ps-talign="right" data-tip="Align right"><i class="fa-solid fa-align-right"></i></button>
+              </div>
+              <div class="ps-row"><label>Outline</label><input type="range" id="psTextOutline" min="0" max="40" value="8" class="accent-[#8b5cf6]"><span class="ps-ctx-val" id="psTextOutlineVal">8</span></div>
+              <div class="ps-row" style="gap:12px;">
+                <label class="ps-check" style="min-width:0;"><input type="checkbox" id="psTextShadow"> Shadow</label>
+                <label class="ps-check" style="min-width:0;"><input type="checkbox" id="psTextGlow"> Glow</label>
+              </div>
+              <div class="ps-row" style="justify-content:flex-end;">
+                <button type="button" class="ps-btn ps-sm ps-danger" id="psTextDelete"><i class="fa-solid fa-trash"></i> Delete</button>
+                <button type="button" class="ps-btn ps-sm ps-primary" id="psTextDone"><i class="fa-solid fa-check"></i> Done</button>
+              </div>
+            </div>
+
+            <!-- Navigator / Reference window (Krita Overview, Procreate Reference) -->
+            <div class="ps-refwin" id="psRefWin" hidden>
+              <div class="ps-refwin-head" id="psRefHead">
+                <span class="ps-chips">
+                  <button type="button" class="ps-chip ps-on" data-ps-rtab="nav" data-tip="Navigator|A small view of the whole picture. Click or drag in it to jump there.">Navigator</button>
+                  <button type="button" class="ps-chip" data-ps-rtab="ref" data-tip="Reference|Keep a picture next to your canvas to look at while you draw. Click it to pick a color from it.">Reference</button>
+                </span>
+                <span class="ps-grow"></span>
+                <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psRefClose" data-tip="Close"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="ps-refwin-body" data-ps-rpage="nav">
+                <canvas id="psNavCanvas" class="ps-nav-canvas"></canvas>
+                <div class="ps-row"><button type="button" class="ps-btn ps-sm ps-icon-btn" id="psNavOut"><i class="fa-solid fa-minus"></i></button>
+                  <input type="range" id="psNavZoom" min="0" max="100" value="50" class="accent-[#8b5cf6]">
+                  <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psNavIn"><i class="fa-solid fa-plus"></i></button></div>
+              </div>
+              <div class="ps-refwin-body" data-ps-rpage="ref" hidden>
+                <div class="ps-ref-img-wrap" id="psRefWrap"><img id="psRefImg" alt="" hidden><div class="ps-note" id="psRefEmpty">Open a picture, paste one (Ctrl+V while this tab is open), or use a copy of your canvas.</div></div>
+                <div class="ps-row" style="flex-wrap:wrap;gap:6px;">
+                  <button type="button" class="ps-btn ps-sm" id="psRefOpen"><i class="fa-solid fa-folder-open"></i> Open</button>
+                  <button type="button" class="ps-btn ps-sm" id="psRefCanvas" data-tip="Canvas copy|Puts a copy of your picture as it is now in the reference window"><i class="fa-regular fa-image"></i> Canvas copy</button>
+                  <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psRefGray" data-tip="Black &amp; white|Shows the reference in grays — check your values (light and dark) like real artists do"><i class="fa-solid fa-circle-half-stroke"></i></button>
+                </div>
+                <div class="ps-note">Click the reference to pick a color from it.</div>
+                <input type="file" id="psRefFile" accept="image/*" hidden>
+              </div>
+            </div>
+
+            <div class="ps-toast" id="psToast"></div>
+          </div>
+          <!-- Slides strip (PowerPoint-style slides = animation frames) -->
+          <div class="ps-slides" id="psSlides" hidden>
+            <div class="ps-slides-bar">
+              <button type="button" class="ps-btn ps-sm ps-primary" id="psPlayBtn" data-tip="Play (Shift+F5)|Plays the slides one after another with their timings and transitions, starting here — your animation"><i class="fa-solid fa-play"></i> Play</button>
+              <button type="button" class="ps-btn ps-sm" id="psPresentBtn" data-tip="Present (F5)|Shows the slides full screen like a PowerPoint slideshow. Click or press → for the next slide, ← to go back, Esc to stop."><i class="fa-solid fa-person-chalkboard"></i> Present</button>
+              <span class="ps-sep"></span>
+              <button type="button" class="ps-btn ps-sm" id="psTransBtn" data-tip="Transition|How this slide appears: Fade, Push, Wipe, Zoom, Clock… just like PowerPoint's Transitions tab"><i class="fa-solid fa-wand-magic-sparkles"></i> Transition</button>
+              <button type="button" class="ps-btn ps-sm" id="psOnionBtn" data-tip="Onion skin|See see-through ghosts of the slides before (red) and after (green) this one, so you can draw the next frame of an animation in the right spot"><i class="fa-solid fa-ghost"></i> Onion skin</button>
+              <button type="button" class="ps-btn ps-sm" id="psTimingBtn" data-tip="Timing & onion skin settings|Speed of every slide (frames per second), looping and how many ghosts to show"><i class="fa-solid fa-stopwatch"></i> Timing</button>
+              <button type="button" class="ps-btn ps-sm" id="psAnimExportBtn" data-tip="Export animation|Save all slides as a GIF, a video (WebM / MP4) or a sprite sheet for Roblox flipbook animations"><i class="fa-solid fa-file-video"></i> Export animation</button>
+              <span class="ps-grow"></span>
+              <span class="ps-slide-info" id="psSlideInfo"></span>
+              <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psSlidesHide" data-tip="Hide the slides strip (the slides stay)"><i class="fa-solid fa-chevron-down"></i></button>
+            </div>
+            <div class="ps-slide-list" id="psSlideList"></div>
+          </div>
+          <footer class="ps-context" id="psContext"></footer>
+        </div>
+
+        <aside class="ps-side" id="psSide">
+          <div class="ps-color-row">
+            <div class="ps-color-main">
+              <div class="ps-color-pair">
+                <button type="button" class="ps-swatch-big" id="psColorBtn" data-tip="Color|Click to pick any color"></button>
+                <button type="button" class="ps-swatch-2" id="psColor2Btn" data-tip="Second color|Used as the gradient's end color. Press X to swap the two colors, D for black &amp; white."></button>
+                <button type="button" class="ps-swap-btn" id="psColorSwap" data-tip="Swap colors (X)"><i class="fa-solid fa-right-left"></i></button>
+              </div>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
+                <span class="ps-sw-label">Current color</span>
+                <input type="text" id="psHexInput" class="ps-hex" maxlength="7" spellcheck="false">
+              </div>
+            </div>
+            <div class="ps-swatches" id="psPalette"></div>
+            <div>
+              <div class="ps-sw-label" style="margin-bottom:4px;">Recent</div>
+              <div class="ps-swatches" id="psRecent"></div>
+            </div>
+            <div>
+              <div class="ps-mycolors-head"><span class="ps-sw-label">My colors</span>
+                <button type="button" class="ps-btn" id="psMyColorAdd" data-tip="Save color|Adds your current color to My colors. They stay saved for next time. Right-click a saved color to remove it."><i class="fa-solid fa-plus"></i> Save color</button></div>
+              <div class="ps-swatches" id="psMyColors"></div>
+            </div>
+          </div>
+          <div class="ps-tabs">
+            <button type="button" class="ps-tab ps-on" data-ps-tab="layers"><i class="fa-solid fa-layer-group"></i> Layers</button>
+            <button type="button" class="ps-tab" data-ps-tab="adjust"><i class="fa-solid fa-sliders"></i> Adjust</button>
+            <button type="button" class="ps-tab" data-ps-tab="effects"><i class="fa-solid fa-wand-magic-sparkles"></i> Effects</button>
+          </div>
+
+          <!-- Layers -->
+          <div class="ps-tabpage" data-ps-page="layers">
+            <div class="ps-layer-actions">
+              <button type="button" class="ps-btn" id="psLayerAdd" data-tip="New layer|Add an empty layer above this one"><i class="fa-solid fa-plus"></i></button>
+              <button type="button" class="ps-btn" id="psLayerDup" data-tip="Duplicate|Make a copy of this layer"><i class="fa-regular fa-copy"></i></button>
+              <button type="button" class="ps-btn" id="psLayerMerge" data-tip="Merge down|Combine this layer with the one below it"><i class="fa-solid fa-arrows-down-to-line"></i></button>
+              <button type="button" class="ps-btn ps-danger" id="psLayerDel" data-tip="Delete layer"><i class="fa-solid fa-trash"></i></button>
+              <button type="button" class="ps-btn" id="psLayerUp" data-tip="Move up|Put this layer in front of the one above"><i class="fa-solid fa-arrow-up"></i></button>
+              <button type="button" class="ps-btn" id="psLayerDown" data-tip="Move down|Put this layer behind the one below"><i class="fa-solid fa-arrow-down"></i></button>
+              <button type="button" class="ps-btn" id="psLayerImport" data-tip="Add image|Put a picture on a new layer (you can also drag &amp; drop or paste one)"><i class="fa-regular fa-image"></i></button>
+              <button type="button" class="ps-btn" id="psLayerClear" data-tip="Clear layer|Erase everything on this layer"><i class="fa-solid fa-broom"></i></button>
+              <button type="button" class="ps-btn" id="psLayerGroup" data-tip="New folder (Ctrl+G)|Puts this layer into a new folder. Drag more layers onto the folder to add them. Folders can have their own opacity, blend mode and mask."><i class="fa-solid fa-folder-plus"></i></button>
+              <button type="button" class="ps-btn" id="psLayerMaskBtn" data-tip="Add mask|Hide parts of the layer without erasing them: paint black on the mask to hide, white to bring back. Like Photoshop and Procreate."><i class="fa-solid fa-mask"></i></button>
+            </div>
+            <div class="ps-layer-list" id="psLayerList"></div>
+            <div class="ps-card" id="psLayerProps">
+              <div class="ps-row"><label>Opacity</label><input type="range" id="psLayerOpacity" min="0" max="100" value="100" class="accent-[#8b5cf6]"><span class="ps-ctx-val" id="psLayerOpacityVal">100%</span></div>
+              <div class="ps-row"><label>Blend</label>
+                <select id="psLayerBlend" style="flex:1;min-width:0;" data-tip="Blend mode|How this layer mixes with the layers below it — the same list as Photoshop, Procreate, Krita and ibisPaint">
+                  <option value="pass-through" data-ps-folder-only>Pass through (folder)</option>
+                  <option value="source-over">Normal</option>
+                  <optgroup label="Darken">
+                    <option value="darken">Darken</option><option value="multiply">Multiply (shading)</option>
+                    <option value="color-burn">Color burn (deep shadow)</option><option value="x-linear-burn">Linear burn</option>
+                    <option value="x-darker-color">Darker color</option>
+                  </optgroup>
+                  <optgroup label="Lighten">
+                    <option value="lighten">Lighten</option><option value="screen">Screen (lighten)</option>
+                    <option value="color-dodge">Color dodge (bright glow)</option><option value="lighter">Add / Linear dodge (glow)</option>
+                    <option value="x-lighter-color">Lighter color</option>
+                  </optgroup>
+                  <optgroup label="Contrast">
+                    <option value="overlay">Overlay (contrast)</option><option value="soft-light">Soft light</option>
+                    <option value="hard-light">Hard light</option><option value="x-vivid-light">Vivid light</option>
+                    <option value="x-linear-light">Linear light</option><option value="x-pin-light">Pin light</option>
+                    <option value="x-hard-mix">Hard mix (posterized)</option>
+                  </optgroup>
+                  <optgroup label="Difference">
+                    <option value="difference">Difference</option><option value="exclusion">Exclusion</option>
+                    <option value="x-subtract">Subtract</option><option value="x-divide">Divide</option>
+                  </optgroup>
+                  <optgroup label="Color">
+                    <option value="hue">Hue</option><option value="saturation">Saturation</option>
+                    <option value="color">Color (recolor)</option><option value="luminosity">Luminosity</option>
+                  </optgroup>
+                </select>
+              </div>
+              <label class="ps-check" data-tip="Keep inside lines|Only paint where this layer already has color. Great for shading."><input type="checkbox" id="psLayerAlphaLock"> Keep inside lines</label>
+              <label class="ps-check" data-tip="Reference layer|Use a picture to trace over. It is hidden when you export and ignored by Fill."><input type="checkbox" id="psLayerRef"> Reference (not exported)</label>
+              <label class="ps-check" id="psLayerClipRow" data-tip="Clip to layer below (Ctrl+Alt+G)|Clipping mask, like Photoshop and ibisPaint: this layer only shows where the layer below has color. Paint shadows, light or patterns on it without going outside the lines — and you can still change the layer below."><input type="checkbox" id="psLayerClip"> Clip to layer below</label>
+            </div>
+            <div class="ps-card" id="psFolderCard" hidden>
+              <div class="ps-card-title"><i class="fa-solid fa-folder-open"></i> Folder</div>
+              <div class="ps-note">“Pass through” lets the layers inside blend with what is below, as if there was no folder. Pick another blend mode or lower the opacity to treat the folder as one picture.</div>
+              <div class="ps-grid2">
+                <button type="button" class="ps-btn ps-sm" id="psFolderMerge" data-tip="Merge folder|Squash everything in the folder into one layer"><i class="fa-solid fa-arrows-down-to-line"></i> Merge folder</button>
+                <button type="button" class="ps-btn ps-sm" id="psFolderUngroup" data-tip="Ungroup (Ctrl+Shift+G)|Remove the folder but keep the layers in it"><i class="fa-solid fa-folder-minus"></i> Ungroup</button>
+              </div>
+            </div>
+            <div class="ps-card" id="psMaskCard">
+              <div class="ps-card-title"><i class="fa-solid fa-mask"></i> Mask</div>
+              <div id="psMaskNone">
+                <div class="ps-note" style="margin-bottom:6px;">Hide parts of this layer without erasing them. You can always bring them back.</div>
+                <div class="ps-grid2">
+                  <button type="button" class="ps-btn ps-sm" id="psMaskAdd" data-tip="Add mask|Starts white (everything shows). Paint black to hide."><i class="fa-solid fa-plus"></i> Add mask</button>
+                  <button type="button" class="ps-btn ps-sm" id="psMaskFromSel" data-tip="Mask from selection|Only what you selected stays visible"><i class="fa-solid fa-vector-square"></i> From selection</button>
+                  <button type="button" class="ps-btn ps-sm" id="psMaskHideAll" data-tip="Hide all|Starts black (everything hidden). Paint white to reveal."><i class="fa-solid fa-eye-slash"></i> Hide all</button>
+                </div>
+              </div>
+              <div id="psMaskHas" hidden>
+                <div class="ps-row"><label>Paint on</label><span class="ps-chips">
+                  <button type="button" class="ps-chip" id="psMaskEditLayer" data-tip="Paint on the layer itself">Layer</button>
+                  <button type="button" class="ps-chip" id="psMaskEditMask" data-tip="Paint on the mask: black hides, white shows, gray is see-through">Mask</button></span></div>
+                <div class="ps-grid2">
+                  <button type="button" class="ps-btn ps-sm" id="psMaskInvert" data-tip="Invert mask|What was hidden shows, what showed is hidden"><i class="fa-solid fa-circle-half-stroke"></i> Invert</button>
+                  <button type="button" class="ps-btn ps-sm" id="psMaskToggle" data-tip="Turn mask off / on (Shift+click the mask)|See the whole layer for a moment without losing the mask"><i class="fa-solid fa-eye"></i> <span>Turn off</span></button>
+                  <button type="button" class="ps-btn ps-sm" id="psMaskApply" data-tip="Apply mask|Erase the hidden parts for real and remove the mask"><i class="fa-solid fa-check"></i> Apply</button>
+                  <button type="button" class="ps-btn ps-sm ps-danger" id="psMaskDelete" data-tip="Delete mask|Remove the mask — the whole layer shows again"><i class="fa-solid fa-trash"></i> Delete</button>
+                </div>
+              </div>
+            </div>
+            <div class="ps-card">
+              <div class="ps-card-title">More layer tools</div>
+              <div class="ps-grid2">
+                <button type="button" class="ps-btn ps-sm" id="psLayerViaCopy" data-tip="Copy to new layer (Ctrl+J)|Puts a copy of the selection (or the whole layer) on its own new layer, in the same spot"><i class="fa-regular fa-clone"></i> Copy to layer</button>
+                <button type="button" class="ps-btn ps-sm" id="psLayerViaCut" data-tip="Cut to new layer (Ctrl+Shift+J)|Moves the selected part off this layer onto its own new layer"><i class="fa-solid fa-scissors"></i> Cut to layer</button>
+                <button type="button" class="ps-btn ps-sm" id="psLayerSelPix" data-tip="Select layer pixels|Selects everything drawn on this layer. Tip: Ctrl+click a layer in the list does the same."><i class="fa-solid fa-object-ungroup"></i> Select pixels</button>
+                <button type="button" class="ps-btn ps-sm" id="psLayerTrim" data-tip="Trim empty edges|Cuts away the see-through border around your whole drawing"><i class="fa-solid fa-crop"></i> Trim canvas</button>
+                <button type="button" class="ps-btn ps-sm" id="psLayerMergeVis" data-tip="Merge visible (Ctrl+Shift+E)|Combines every visible layer into one. Hidden and Reference layers stay as they are."><i class="fa-solid fa-layer-group"></i> Merge visible</button>
+                <button type="button" class="ps-btn ps-sm" id="psLayerFlatten" data-tip="Flatten|Squashes the whole picture into a single layer (hidden layers are thrown away)"><i class="fa-solid fa-square"></i> Flatten all</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Adjust -->
+          <div class="ps-tabpage" data-ps-page="adjust" hidden>
+            <div class="ps-card">
+              <div class="ps-card-title">Remove background</div>
+              <button type="button" class="ps-btn ps-primary" id="psRemoveBg" data-tip="Remove background|Finds the main object (a character, item or highlight) and removes everything around it"><i class="fa-solid fa-scissors"></i> Remove background</button>
+              <div class="ps-note">Works on the current layer. Tip: draw a rough Select (lasso) around the thing you want to keep first, and it will only keep that.</div>
+            </div>
+            <div class="ps-note">Changes the current layer (or only the selection). You'll see a live preview before you press Apply.</div>
+            <div class="ps-card" id="psCurvesCard">
+              <div class="ps-row" style="justify-content:space-between;"><span class="ps-card-title">Curves</span>
+                <span class="ps-chips" id="psCurveCh">
+                  <button type="button" class="ps-chip ps-on" data-ps-curve="rgb">All</button><button type="button" class="ps-chip" data-ps-curve="r">R</button>
+                  <button type="button" class="ps-chip" data-ps-curve="g">G</button><button type="button" class="ps-chip" data-ps-curve="b">B</button>
+                </span></div>
+              <canvas id="psCurves" width="512" height="360" class="ps-curves" data-tip="Curves|Drag the line to change the tones: up = brighter, down = darker. An S-shape adds punch. Click to add a point, drag a point off the box (or double-click it) to remove it."></canvas>
+              <div class="ps-row" style="justify-content:space-between;">
+                <span class="ps-chips">
+                  <button type="button" class="ps-chip" data-ps-cpreset="s" data-tip="More contrast|A gentle S-curve">S-curve</button>
+                  <button type="button" class="ps-chip" data-ps-cpreset="fade" data-tip="Faded / matte|Lifts the blacks for a soft film look">Matte</button>
+                  <button type="button" class="ps-chip" data-ps-cpreset="bright" data-tip="Brighter mids">Brighter</button>
+                </span>
+                <button type="button" class="ps-btn ps-sm" id="psCurveReset" data-tip="Reset this curve"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+              </div>
+            </div>
+            <div class="ps-card">
+              <div class="ps-row"><label>Brightness</label><input type="range" data-ps-adj="bright" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row"><label>Contrast</label><input type="range" data-ps-adj="contrast" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row"><label>Saturation</label><input type="range" data-ps-adj="sat" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Vibrance|Boosts dull colors without overdoing colors that are already strong (great for skin)"><label>Vibrance</label><input type="range" data-ps-adj="vibrance" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row"><label>Hue</label><input type="range" data-ps-adj="hue" min="-180" max="180" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row"><label>Warmth</label><input type="range" data-ps-adj="warmth" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Tint|Left = greener, right = more pink / magenta (fixes green or pink color casts)"><label>Tint</label><input type="range" data-ps-adj="tint" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Shadows|Brightens (or deepens) only the dark parts"><label>Shadows</label><input type="range" data-ps-adj="shadows" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Highlights|Tones down (or boosts) only the bright parts"><label>Highlights</label><input type="range" data-ps-adj="highlights" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Levels: black point|Makes the darkest grays fully black — deeper, punchier shadows"><label>Black point</label><input type="range" data-ps-adj="lvBlack" min="0" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Levels: white point|Makes the lightest grays fully white — cleaner, brighter highlights"><label>White point</label><input type="range" data-ps-adj="lvWhite" min="0" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Levels: midtones|Brightens (right) or darkens (left) the middle tones without touching pure black and white"><label>Midtones</label><input type="range" data-ps-adj="lvMid" min="-100" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row"><label>Blur</label><input type="range" data-ps-adj="blur" min="0" max="40" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row"><label>Sharpen</label><input type="range" data-ps-adj="sharpen" min="0" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Posterize|Fewer colors for a flat, poster / cel-shaded look. 0 = off, low numbers = very few colors."><label>Posterize</label><input type="range" data-ps-adj="posterize" min="0" max="32" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-tip="Threshold|Turns everything pure black or white — great for clean line art from a sketch or photo. 0 = off."><label>Threshold</label><input type="range" data-ps-adj="threshold" min="0" max="255" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-grid2">
+                <button type="button" class="ps-btn ps-sm" id="psAdjReset"><i class="fa-solid fa-arrow-rotate-left"></i> Reset</button>
+                <button type="button" class="ps-btn ps-sm" id="psAdjCompare" data-tip="Before / after|Hold down to see the layer without changes"><i class="fa-solid fa-eye"></i> Hold: before</button>
+              </div>
+              <button type="button" class="ps-btn ps-primary" id="psAdjApply"><i class="fa-solid fa-check"></i> Apply</button>
+            </div>
+            <div class="ps-card">
+              <div class="ps-card-title">Quick changes</div>
+              <div class="ps-grid2">
+                <button type="button" class="ps-btn ps-sm" data-ps-quick="flipH"><i class="fa-solid fa-left-right"></i> Flip ↔</button>
+                <button type="button" class="ps-btn ps-sm" data-ps-quick="flipV"><i class="fa-solid fa-up-down"></i> Flip ↕</button>
+                <button type="button" class="ps-btn ps-sm" data-ps-quick="invert"><i class="fa-solid fa-circle-half-stroke"></i> Invert</button>
+                <button type="button" class="ps-btn ps-sm" data-ps-quick="gray"><i class="fa-solid fa-droplet-slash"></i> Black &amp; white</button>
+                <button type="button" class="ps-btn ps-sm" data-ps-quick="auto" data-tip="Auto fix|Fixes dull or washed-out colors in one click (like Photoshop's Auto Tone)"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto fix</button>
+                <button type="button" class="ps-btn ps-sm" data-ps-quick="sepia"><i class="fa-solid fa-mug-hot"></i> Sepia</button>
+              </div>
+              <button type="button" class="ps-btn ps-sm" data-ps-quick="offset" data-tip="Seamless helper|Shifts the layer by half so the edges meet in the middle. Paint over the seam, then do it again to check."><i class="fa-solid fa-table-cells-large"></i> Shift by half (make seamless)</button>
+            </div>
+          </div>
+
+          <!-- Effects -->
+          <div class="ps-tabpage" data-ps-page="effects" hidden>
+            <div class="ps-note">Pick an effect, see it live on the canvas, then press Apply. Works on the current layer (or only the selection).</div>
+            <div class="ps-fx-head">Layer style</div>
+            <div class="ps-fx-grid" id="psFxStyleGrid"></div>
+            <div class="ps-fx-head">Video effects <span class="ps-note">like CapCut</span></div>
+            <div class="ps-fx-grid" id="psFxVideoGrid"></div>
+            <div class="ps-card" id="psFxCard">
+              <div class="ps-row" style="justify-content:space-between;"><b id="psFxName">Outline</b>
+                <label class="ps-check"><input type="checkbox" id="psFxPreview" checked> Preview</label></div>
+              <div class="ps-note" id="psFxDesc"></div>
+              <div class="ps-row" data-fx-row="0"><label>Size</label><input type="range" min="0" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-fx-row="1"><label>Strength</label><input type="range" min="0" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-fx-row="2"><label>Distance</label><input type="range" min="0" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" data-fx-row="3"><label>Amount</label><input type="range" min="0" max="100" value="0" class="accent-[#8b5cf6]"><span class="ps-ctx-val">0</span></div>
+              <div class="ps-row" id="psFxModeRow" hidden><label id="psFxModeLabel">Style</label><select id="psFxMode" style="flex:1;min-width:0;"></select></div>
+              <div class="ps-row" id="psFxColorRow"><label id="psFxColorLabel">Color</label>
+                <button type="button" class="ps-mini-swatch" id="psFxColor" data-tip="Effect color"></button>
+                <button type="button" class="ps-mini-swatch" id="psFxColor2" data-tip="Second effect color" hidden></button>
+                <span class="ps-grow"></span>
+                <button type="button" class="ps-btn ps-sm" id="psFxShuffle" data-tip="Shuffle|Try a different random look" hidden><i class="fa-solid fa-shuffle"></i> Shuffle</button>
+              </div>
+              <button type="button" class="ps-btn ps-primary" id="psFxApply"><i class="fa-solid fa-check"></i> Apply effect</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- More-tools menu -->
+    <div class="ps-more-menu" id="psMoreMenu" hidden>
+      <button type="button" class="ps-menu-item" data-ps-tool="curve"><i class="fa-solid fa-bezier-curve"></i> Curve<span class="ps-kbd">C</span></button>
+      <button type="button" class="ps-menu-item" data-ps-tool="clone" data-tip="Clone stamp|Alt+click a spot, then paint to copy it somewhere else. Great for fixing or removing things."><i class="fa-solid fa-stamp"></i> Clone stamp<span class="ps-kbd">K</span></button>
+      <button type="button" class="ps-menu-item" data-ps-tool="dodge" data-tip="Lighten / Darken|Paint to brighten or shade parts (Photoshop's Dodge &amp; Burn)"><i class="fa-solid fa-circle-half-stroke"></i> Lighten / Darken<span class="ps-kbd">O</span></button>
+      <button type="button" class="ps-menu-item" data-ps-tool="smudge" data-tip="Smudge|Drag to push and blend colors like a finger in wet paint (Krita, Photoshop, ibisPaint)"><i class="fa-solid fa-hand-point-up"></i> Smudge<span class="ps-kbd">N</span></button>
+      <button type="button" class="ps-menu-item" data-ps-tool="liquify" data-tip="Liquify|Push, twirl, pinch or bloat the pixels like soft clay (Procreate, Fresco, ibisPaint). Great for fixing faces and making big cartoon eyes."><i class="fa-solid fa-water"></i> Liquify<span class="ps-kbd">Q</span></button>
+      <button type="button" class="ps-menu-item" data-ps-tool="blur" data-tip="Blur / Sharpen brush|Paint over spots to soften or sharpen only those parts"><i class="fa-solid fa-droplet"></i> Blur / Sharpen<span class="ps-kbd">R</span></button>
+      <button type="button" class="ps-menu-item" id="psMenuEraseColor" data-tip="Erase color|Click a color and it disappears from the layer (bucket erase / Magic Eraser)"><i class="fa-solid fa-eraser"></i> Erase color (bucket)<span class="ps-kbd">Shift+E</span></button>
+      <button type="button" class="ps-menu-item" data-ps-tool="hand"><i class="fa-solid fa-hand"></i> Hand (move view)<span class="ps-kbd">H</span></button>
+      <div class="ps-menu-sep"></div>
+      <button type="button" class="ps-menu-item" id="psMenuGuides"><i class="fa-solid fa-crosshairs"></i> Smart guides<span class="ps-kbd" id="psMenuGuidesState">On</span></button>
+      <button type="button" class="ps-menu-item" id="psMenuRotViewL"><i class="fa-solid fa-arrow-rotate-left"></i> Turn view left 15°<span class="ps-kbd">4</span></button>
+      <button type="button" class="ps-menu-item" id="psMenuRotViewR"><i class="fa-solid fa-arrow-rotate-right"></i> Turn view right 15°<span class="ps-kbd">6</span></button>
+      <button type="button" class="ps-menu-item" id="psMenuRotView0"><i class="fa-solid fa-compass"></i> Straighten view<span class="ps-kbd">5</span></button>
+      <button type="button" class="ps-menu-item" id="psMenuCanvasFlip"><i class="fa-solid fa-left-right"></i> Mirror view (check proportions)</button>
+      <button type="button" class="ps-menu-item" id="psMenuGrid"><i class="fa-solid fa-table-cells"></i> Grid<span class="ps-kbd" id="psMenuGridState">Off</span></button>
+      <button type="button" class="ps-menu-item" id="psMenuGridSet"><i class="fa-solid fa-hashtag"></i> Grid size &amp; pixel grid…</button>
+      <div class="ps-menu-sep"></div>
+      <button type="button" class="ps-menu-item" id="psMenuCropSel"><i class="fa-solid fa-vector-square"></i> Crop to selection</button>
+      <button type="button" class="ps-menu-item" id="psMenuRotR"><i class="fa-solid fa-rotate-right"></i> Rotate canvas 90° right</button>
+      <button type="button" class="ps-menu-item" id="psMenuRotL"><i class="fa-solid fa-rotate-left"></i> Rotate canvas 90° left</button>
+      <button type="button" class="ps-menu-item" id="psMenuFlipH"><i class="fa-solid fa-left-right"></i> Flip canvas left ↔ right</button>
+      <button type="button" class="ps-menu-item" id="psMenuFlipV"><i class="fa-solid fa-up-down"></i> Flip canvas upside down</button>
+      <button type="button" class="ps-menu-item" id="psMenuTrim"><i class="fa-solid fa-crop"></i> Trim empty edges</button>
+      <button type="button" class="ps-menu-item" id="psMenuResize"><i class="fa-solid fa-crop-simple"></i> Canvas size…</button>
+      <button type="button" class="ps-menu-item" id="psMenuHistory"><i class="fa-solid fa-clock-rotate-left"></i> History (all steps)…</button>
+      <button type="button" class="ps-menu-item" id="psMenuShortcuts"><i class="fa-regular fa-keyboard"></i> Keyboard shortcuts</button>
+    </div>
+
+    <!-- Shape gallery -->
+    <div class="ps-shape-menu" id="psShapeMenu" hidden></div>
+
+    <!-- Color picker popover -->
+    <div class="ps-popover" id="psPicker" hidden>
+      <canvas id="psPickSV" width="212" height="150"></canvas>
+      <canvas id="psPickHue" width="212" height="16"></canvas>
+      <div class="ps-row"><span class="ps-mini-swatch" id="psPickPreview" style="border-radius:8px;"></span><input type="text" id="psPickHex" class="ps-hex" maxlength="7" spellcheck="false"></div>
+      <div class="ps-chips ps-pick-tabs">
+        <button type="button" class="ps-chip ps-on" data-ps-ptab="sw">Swatches</button>
+        <button type="button" class="ps-chip" data-ps-ptab="sl" data-tip="Sliders|Exact hue, saturation and brightness — or red, green and blue">Sliders</button>
+        <button type="button" class="ps-chip" data-ps-ptab="hm" data-tip="Color harmony (Procreate)|Colors that go well with the one you picked">Harmony</button>
+      </div>
+      <div class="ps-swatches" id="psPickPalette" data-ps-ppage="sw"></div>
+      <div class="ps-pick-sliders" id="psPickSliders" data-ps-ppage="sl" hidden></div>
+      <div class="ps-pick-harmony" data-ps-ppage="hm" hidden>
+        <select id="psPickHarmonyKind">
+          <option value="comp">Complementary (opposite)</option><option value="split">Split complementary</option>
+          <option value="analog">Analogous (neighbors)</option><option value="triad">Triadic (3 apart)</option>
+          <option value="square">Square (4 apart)</option><option value="shades">Shades (lighter / darker)</option>
+        </select>
+        <div class="ps-swatches ps-harmony-row" id="psPickHarmony"></div>
+        <button type="button" class="ps-btn ps-sm" id="psPickHarmonySave" data-tip="Save these colors|Adds all of them to My colors"><i class="fa-solid fa-plus"></i> Save all to My colors</button>
+      </div>
+    </div>
+
+    <!-- Slideshow / animation player -->
+    <div class="ps-player" id="psPlayer" hidden>
+      <canvas id="psPlayerCanvas"></canvas>
+      <div class="ps-player-bar" id="psPlayerBar">
+        <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psPlPrev" data-tip="Previous slide (←)"><i class="fa-solid fa-backward-step"></i></button>
+        <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psPlPlay" data-tip="Play / pause (P)"><i class="fa-solid fa-pause"></i></button>
+        <button type="button" class="ps-btn ps-sm ps-icon-btn" id="psPlNext" data-tip="Next slide (→ or click)"><i class="fa-solid fa-forward-step"></i></button>
+        <span class="ps-pl-info" id="psPlInfo">1 / 1</span>
+        <label class="ps-check"><input type="checkbox" id="psPlLoop"> Loop</label>
+        <span class="ps-grow"></span>
+        <button type="button" class="ps-btn ps-sm" id="psPlClose"><i class="fa-solid fa-xmark"></i> Close (Esc)</button>
+      </div>
+    </div>
+
+    <!-- Modal host -->
+    <div class="ps-toast ps-start-toast" id="psStartToast"></div>
+    <div class="ps-modal-back" id="psModalBack" hidden>
+      <div class="ps-modal" id="psModal"></div>
+    </div>
+
+    <div class="ps-tip" id="psTip" hidden></div>
+  </section>
+  <script src="i18n/es.js"></script>
+  <script src="i18n/pt.js"></script>
+  <script src="i18n/fr.js"></script>
+  <script src="i18n/de.js"></script>
+  <script src="i18n/id.js"></script>
+  <script src="i18n/ru.js"></script>
+  <script src="i18n/ja.js"></script>
+  <script src="i18n/zh.js"></script>
+  <script src="base.js"></script>
+  <script src="paint.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.app_data/webview/
+.app_data/settings.json
+dist/
+build/

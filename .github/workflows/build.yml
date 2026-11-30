@@ -1,0 +1,70 @@
+# Builds the Paint Studio setups, checks each one stays under 100 MB, and runs the first-start
+# setup on Linux and macOS to prove the packages install and import there:
+#   Windows  Paint Studio Setup.exe             (installs Python and the packages with uv)
+#   Linux    paint-studio_<version>_all.deb and paint-studio-<version>-1.noarch.rpm
+#            (first start sets up the packages on top of the system's Python and WebKitGTK)
+#   macOS    Paint-Studio-<version>-macos.dmg    (one app for Apple Silicon and Intel; first
+#            start sets up Python and the packages with the bundled uv)
+# Push a tag like v1.0.0 to also attach the setups to a GitHub release.
+name: Build setups
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File installer/build.ps1
+      - run: node packaging/check-size.mjs "dist/Paint Studio Setup.exe"
+      - uses: actions/upload-artifact@v4
+        with: { name: Paint-Studio-windows, path: dist/Paint Studio Setup.exe }
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: '0.13.5' }
+      - run: sudo apt-get update && sudo apt-get install -y rpm xvfb
+      - run: sh packaging/linux/build-packages.sh
+      - run: node packaging/check-size.mjs dist
+      - name: Install the .deb and run the first-start setup
+        run: |
+          sudo apt-get install -y ./dist/paint-studio_*_all.deb
+          PAINT_STUDIO_SETUP_ONLY=1 xvfb-run -a paint-studio || { cat ~/.local/share/PaintStudio/setup.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Paint-Studio-linux
+          path: |
+            dist/*.deb
+            dist/*.rpm
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh packaging/macos/build-dmg.sh
+      - run: node packaging/check-size.mjs dist
+      - name: Run the first-start setup
+        run: |
+          PAINT_STUDIO_SETUP_ONLY=1 "build/macos/Paint Studio.app/Contents/MacOS/Paint Studio" ||
+            { cat ~/Library/Application\ Support/PaintStudio/setup.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: { name: Paint-Studio-macos, path: dist/*.dmg }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: setups, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: setups/* }

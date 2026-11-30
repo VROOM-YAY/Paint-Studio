@@ -1,0 +1,6 @@
+==== vbs engine check ==== 
+vbscript ok
+cscript exit 0 
+==== app start ==== 
+C:\Users\VICTUS\.gemini\antigravity\scratch\paint-studio\.venv\Scripts\python.exe: No module named paint_studio
+app exit 1 

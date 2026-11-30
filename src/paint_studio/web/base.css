@@ -1,0 +1,76 @@
+/* =====================================================================
+   Paint Studio — app shell (dark theme only)
+   ===================================================================== */
+:root {
+  color-scheme: dark;
+  --bg-server: #1E1F22;
+  --bg-panel: #2B2D31;
+  --bg-main: #313338;
+  --bg-input: #383A40;
+  --bg-raised: #383A40;
+  --bg-hover: #35373C;
+  --bg-active: #404249;
+  --border: #3F4147;
+  --text: #F2F3F5;
+  --muted: #B5BAC1;
+  --slider-trough: #1E2024;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-main);
+  color: var(--text);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- sliders: filled track up to the thumb ---------- */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: transparent !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  height: 20px;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--slider-trough) !important;
+  background-image: linear-gradient(to right, var(--slider-accent, #8b5cf6), var(--slider-accent, #8b5cf6)) !important;
+  background-size: var(--slider-fill-pos, 0%) 100% !important;
+  background-repeat: no-repeat !important;
+  border: none !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none !important;
+  background-color: var(--slider-accent, #8b5cf6) !important;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 4px rgba(0, 0, 0, 0.28) !important;
+  margin-top: -4px !important;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 0 6px rgba(0, 0, 0, 0.32) !important;
+}
+html.ps-i18n-wait body { visibility: hidden; }
