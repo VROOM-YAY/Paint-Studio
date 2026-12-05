@@ -62,7 +62,6 @@ jobs:
         with: { name: Paint-Studio-macos, path: dist/*.dmg }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -70,4 +69,5 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: setups, merge-multiple: true }
       - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
         with: { files: setups/**/* }
